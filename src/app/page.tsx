@@ -1,65 +1,144 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import React, { useState } from 'react';
+import Stepper from '@/components/forms/Stepper';
+import ArtistSelection from '@/components/forms/ArtistSelection';
+import ServiceConfiguration from '@/components/forms/ServiceConfiguration';
+import TimeSelection from '@/components/forms/TimeSelection';
+import AddressForm from '@/components/forms/AddressForm';
+import ContractReview from '@/components/forms/ContractReview';
+import PaymentPage from '@/components/forms/PaymentPage';
+import { BookingFormData } from './types';
+
+const STEPS = [
+  'Artist Selection',
+  'Service Configuration',
+  'Time Selection',
+  'Address',
+  'Contract Review',
+  'Payment'
+];
+
+export default function HomePage() {
+  const [currentStep, setCurrentStep] = useState(0);
+  const [formData, setFormData] = useState<Partial<BookingFormData>>({});
+
+  const handleNext = (stepData: any) => {
+    // Always merge new data with existing formData
+    const updatedData = { ...formData, ...stepData };
+    setFormData(updatedData);
+    
+    
+    // Determine next step based on current step and data
+    if (currentStep === 0 && stepData.fromArtistSelection) {
+      // If coming from ArtistSelection and clicked "Edit Services", go to ServiceConfiguration
+      setCurrentStep(1);
+    } else if (currentStep === 0 && stepData.goToTimeSelection) {
+      // If coming from ArtistSelection and clicked "Book Now", go directly to TimeSelection
+      setCurrentStep(2);
+    } else if (currentStep === 1 && stepData.fromServiceConfiguration) {
+      // If coming from ServiceConfiguration and clicked "Book Now", go back to ArtistSelection
+      setCurrentStep(0);
+    } else if (currentStep === 1 && stepData.goToTimeSelection) {
+      // If coming from ServiceConfiguration and clicked "Next", go to TimeSelection
+      setCurrentStep(2);
+    } else if (currentStep === 2 && stepData.address) {
+      // After AddressForm, go to ContractReview
+      setCurrentStep(4);
+    } else {
+      // Normal step progression
+      setCurrentStep(prev => Math.min(prev + 1, STEPS.length - 1));
+    }
+  };
+
+  const handleBack = () => {
+    setCurrentStep(prev => Math.max(prev - 1, 0));
+  };
+
+  const handleSubmit = (finalData: any) => {
+    const completeData = { ...formData, ...finalData };
+    setFormData(completeData);
+    
+    // Skip saving to Airtable if skipSave flag is set
+    if (finalData.skipSave) {
+    }
+    
+    // Move to payment step
+    setCurrentStep(5);
+  };
+
+  const handlePaymentSuccess = () => {
+    alert('Payment successful! Your booking has been confirmed.');
+    // Reset form or redirect to success page
+    setCurrentStep(0);
+    setFormData({});
+  };
+
+  const renderStep = () => {
+    switch (currentStep) {
+      case 0:
+        return (
+          <ArtistSelection 
+            onNext={handleNext} 
+            initialData={formData} 
+            onEditServices={() => handleNext({ fromArtistSelection: true })}
+          />
+        );
+      case 1:
+        return (
+          <ServiceConfiguration
+            onNext={handleNext}
+            onBack={handleBack}
+            initialData={formData}
+            artistType={formData.artistType}
+            regionId={formData.regionId}
+          />
+        );
+      case 2:
+        return (
+          <TimeSelection
+            onNext={handleNext}
+            onBack={handleBack}
+            initialData={formData}
+          />
+        );
+      case 3:
+        return (
+          <AddressForm
+            onNext={handleNext}
+            onBack={handleBack}
+            initialData={formData}
+          />
+        );
+      case 4:
+        return (
+          <ContractReview
+            formData={formData}
+            onBack={handleBack}
+            onSubmit={handleSubmit}
+          />
+        );
+      case 5:
+        return (
+          <PaymentPage
+            formData={formData}
+            onBack={handleBack}
+            onSuccess={handlePaymentSuccess}
+          />
+        );
+      default:
+        return <ArtistSelection onNext={handleNext} onEditServices={() => handleNext({ fromArtistSelection: true })} />;
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-black">
+      {currentStep > 0 && (
+        <div className="max-w-6xl mx-auto px-4 pt-8">
+          <Stepper currentStep={currentStep} steps={STEPS} />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      )}
+      {renderStep()}
+    </main>
   );
 }
